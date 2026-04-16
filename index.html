@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Аналитический отчёт — Индента</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+  :root {
+    --bg: #0f111a; --card: #1a1d2e; --border: #2a2d3e;
+    --text: #e2e4ed; --muted: #8b8fa3; --accent: #6c5ce7;
+    --green: #00b894; --red: #e17055; --yellow: #fdcb6e;
+    --blue: #0984e3; --purple: #a29bfe; --pink: #fd79a8;
+    --orange: #e17055; --teal: #00cec9;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+  .container { max-width: 1400px; margin: 0 auto; padding: 2rem; }
+  h1 { font-size: 2.2rem; font-weight: 800; margin-bottom: .5rem; background: linear-gradient(135deg, var(--accent), var(--purple)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .subtitle { color: var(--muted); font-size: 1rem; margin-bottom: 2.5rem; }
+  h2 { font-size: 1.5rem; font-weight: 700; margin: 2.5rem 0 1rem; padding-bottom: .5rem; border-bottom: 2px solid var(--border); }
+  h3 { font-size: 1.15rem; font-weight: 600; margin: 1.5rem 0 .8rem; color: var(--purple); }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.2rem; }
+  .kpi-label { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: .3rem; }
+  .kpi-value { font-size: 2rem; font-weight: 800; }
+  .kpi-sub { font-size: .85rem; color: var(--muted); margin-top: .2rem; }
+  .kpi-up { color: var(--green); }
+  .kpi-down { color: var(--red); }
+  .kpi-warn { color: var(--yellow); }
+  .chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem; }
+  .chart-row.full { grid-template-columns: 1fr; }
+  .chart-box { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; }
+  .chart-box h4 { font-size: .95rem; color: var(--muted); margin-bottom: 1rem; font-weight: 500; }
+  canvas { max-height: 350px; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .9rem; }
+  th, td { padding: .6rem .8rem; text-align: center; border-bottom: 1px solid var(--border); }
+  th { background: var(--card); color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: .75rem; letter-spacing: .5px; }
+  td { color: var(--text); }
+  tr:hover td { background: rgba(108,92,231,.08); }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: .75rem; font-weight: 600; }
+  .badge-green { background: rgba(0,184,148,.15); color: var(--green); }
+  .badge-red { background: rgba(225,112,85,.15); color: var(--red); }
+  .badge-yellow { background: rgba(253,203,110,.15); color: var(--yellow); }
+  .insight { background: linear-gradient(135deg, rgba(108,92,231,.1), rgba(162,155,254,.05)); border-left: 3px solid var(--accent); border-radius: 0 12px 12px 0; padding: 1rem 1.2rem; margin: 1rem 0; }
+  .insight strong { color: var(--purple); }
+  .clinic-section { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 1.5rem; margin-bottom: 1.5rem; }
+  .clinic-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+  .clinic-header h3 { margin: 0; font-size: 1.3rem; }
+  .norm-badge { font-size: .85rem; padding: 4px 12px; border-radius: 8px; background: rgba(108,92,231,.15); color: var(--purple); font-weight: 600; }
+  .metric-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .8rem; margin-bottom: 1rem; }
+  .metric { text-align: center; }
+  .metric-val { font-size: 1.6rem; font-weight: 700; }
+  .metric-lbl { font-size: .75rem; color: var(--muted); text-transform: uppercase; }
+  @media (max-width: 768px) {
+    .chart-row { grid-template-columns: 1fr; }
+    .kpi-grid { grid-template-columns: 1fr 1fr; }
+    h1 { font-size: 1.6rem; }
+    .container { padding: 1rem; }
+  }
+  .tab-bar { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+  .tab-btn { background: var(--card); border: 1px solid var(--border); color: var(--muted); padding: .5rem 1rem; border-radius: 8px; cursor: pointer; font-size: .85rem; font-weight: 500; transition: all .2s; }
+  .tab-btn.active, .tab-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .section-hidden { display: none; }
+</style>
+</head>
+<body>
+<div id="auth-screen" style="display:flex;align-items:center;justify-content:center;min-height:100vh;background:var(--bg);">
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:2.5rem;max-width:380px;width:100%;text-align:center;">
+    <div style="font-size:2.5rem;margin-bottom:.5rem;">🔒</div>
+    <h2 style="font-size:1.3rem;font-weight:700;margin-bottom:.3rem;border:none;padding:0;">Аналитический отчёт</h2>
+    <p style="color:var(--muted);font-size:.85rem;margin-bottom:1.5rem;">Введите пароль для доступа</p>
+    <input id="auth-pass" type="password" placeholder="Пароль" autofocus
+      style="width:100%;padding:.8rem 1rem;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:1rem;font-family:inherit;outline:none;margin-bottom:.8rem;"
+      onkeydown="if(event.key==='Enter')checkAuth()">
+    <button onclick="checkAuth()"
+      style="width:100%;padding:.8rem;border-radius:10px;border:none;background:var(--accent);color:#fff;font-size:1rem;font-weight:600;cursor:pointer;font-family:inherit;transition:opacity .2s;"
+      onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">Войти</button>
+    <p id="auth-error" style="color:var(--red);font-size:.85rem;margin-top:.8rem;display:none;">Неверный пароль</p>
+  </div>
+</div>
+<script>
+function checkAuth(){
+  const h=s=>[...s].reduce((a,c)=>(a=((a<<5)-a)+c.charCodeAt(0),a&a),0);
+  if(h(document.getElementById('auth-pass').value)===103672200){
+    document.getElementById('auth-screen').style.display='none';
+    document.getElementById('main-app').style.display='block';
+  } else {
+    document.getElementById('auth-error').style.display='block';
+    document.getElementById('auth-pass').style.borderColor='var(--red)';
+    setTimeout(()=>{document.getElementById('auth-error').style.display='none';document.getElementById('auth-pass').style.borderColor='var(--border)';},2000);
+  }
+}
+</script>
+<div id="main-app" style="display:none;">
+<div class="container">
+<h1>Аналитический отчёт — Индента</h1>
+<p class="subtitle">Анализ записей первичных пациентов по 5 филиалам &middot; Ноябрь 2025 — Апрель 2026</p>
+
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="showSection('overview')">Общая сводка</button>
+  <button class="tab-btn" onclick="showSection('callcenter')">Call-центр</button>
+  <button class="tab-btn" onclick="showSection('sp')">Сергиев Посад</button>
+  <button class="tab-btn" onclick="showSection('hot')">Хотьково</button>
+  <button class="tab-btn" onclick="showSection('rem')">Реммаш</button>
+  <button class="tab-btn" onclick="showSection('apr')">Апрелевка</button>
+  <button class="tab-btn" onclick="showSection('yar')">Ярославль</button>
+  <button class="tab-btn" onclick="showSection('insights')">Выводы</button>
+</div>
+
+<!-- OVERVIEW -->
+<div id="sec-overview">
+<h2>Общая сводка по всем филиалам</h2>
+<div class="kpi-grid" id="kpi-overview"></div>
+<div class="chart-row">
+  <div class="chart-box"><h4>Первичные пациенты по месяцам (все филиалы)</h4><canvas id="chartTotalPrimary"></canvas></div>
+  <div class="chart-box"><h4>Доля каждого филиала в общем потоке (%)</h4><canvas id="chartShare"></canvas></div>
+</div>
+<div class="chart-row full">
+  <div class="chart-box"><h4>Первичные пациенты: филиалы по месяцам</h4><canvas id="chartClinicsTrend"></canvas></div>
+</div>
+<div class="chart-row">
+  <div class="chart-box"><h4>Средняя загрузка / день vs норма</h4><canvas id="chartAvgVsNorm"></canvas></div>
+  <div class="chart-box"><h4>Выполнение нормы по месяцам (%)</h4><canvas id="chartNormPct"></canvas></div>
+</div>
+
+<h3>Сводная таблица</h3>
+<div style="overflow-x:auto"><table id="summaryTable"></table></div>
+</div>
+
+<!-- CALL CENTER -->
+<div id="sec-callcenter" class="section-hidden">
+<h2>Call-центр: ключевые показатели</h2>
+<div class="kpi-grid" id="kpi-cc"></div>
+<div class="chart-row">
+  <div class="chart-box"><h4>План vs Факт записей (все типы)</h4><canvas id="chartCCPlanFact"></canvas></div>
+  <div class="chart-box"><h4>Первичные vs Повторные</h4><canvas id="chartCCPrimRepeat"></canvas></div>
+</div>
+<div class="chart-row">
+  <div class="chart-box"><h4>Входящие звонки и конверсия</h4><canvas id="chartCCIncoming"></canvas></div>
+  <div class="chart-box"><h4>Недозвоны</h4><canvas id="chartCCMissed"></canvas></div>
+</div>
+<div class="chart-row">
+  <div class="chart-box"><h4>Заявки с сайта → записи</h4><canvas id="chartCCWebsite"></canvas></div>
+  <div class="chart-box"><h4>Retention 180/360 дней</h4><canvas id="chartCCRetention"></canvas></div>
+</div>
+</div>
+
+<!-- PER CLINIC SECTIONS -->
+<div id="sec-sp" class="section-hidden"></div>
+<div id="sec-hot" class="section-hidden"></div>
+<div id="sec-rem" class="section-hidden"></div>
+<div id="sec-apr" class="section-hidden"></div>
+<div id="sec-yar" class="section-hidden"></div>
+
+<!-- INSIGHTS -->
+<div id="sec-insights" class="section-hidden">
+<h2>Закономерности и рекомендации</h2>
+<div id="insightsContent"></div>
+</div>
+
+</div>
+
+<script>
+const ML = ['Ноя 25','Дек 25','Янв 26','Фев 26','Мар 26','Апр 26*'];
+const MK = ['nov25','dec25','jan26','feb26','mar26','apr26'];
+const CN = ['Сергиев Посад','Хотьково','Реммаш','Апрелевка','Ярославль'];
+const CK = ['sp','hot','rem','apr','yar'];
+const CC = {
+  '#6c5ce7':'Сергиев Посад','#00cec9':'Хотьково','#fdcb6e':'Реммаш','#e17055':'Апрелевка','#0984e3':'Ярославль'
+};
+const COLORS = ['#6c5ce7','#00cec9','#fdcb6e','#e17055','#0984e3'];
+
+const clinics = {
+  nov25:{sp:{t:94,a:3.1,n:5},hot:{t:135,a:4.7,n:5},rem:{t:180,a:6.2,n:6},apr:{t:123,a:4.2,n:4.5},yar:{t:88,a:3,n:4.5}},
+  dec25:{sp:{t:143,a:4.9,n:6},hot:{t:126,a:4.5,n:5},rem:{t:120,a:4.3,n:5},apr:{t:95,a:3.4,n:4.5},yar:{t:91,a:3.3,n:4.5}},
+  jan26:{sp:{t:154,a:5,n:6},hot:{t:131,a:4.5,n:5},rem:{t:141,a:4.9,n:5},apr:{t:100,a:3.4,n:4.5},yar:{t:81,a:2.8,n:4.5}},
+  feb26:{sp:{t:126,a:4.5,n:6},hot:{t:133,a:4.8,n:5},rem:{t:112,a:4,n:5},apr:{t:94,a:3.4,n:4.5},yar:{t:142,a:5.1,n:4.5}},
+  mar26:{sp:{t:148,a:5.3,n:6},hot:{t:121,a:4.3,n:5},rem:{t:130,a:4.6,n:5},apr:{t:109,a:3.9,n:4.5},yar:{t:217,a:7.8,n:4.5}},
+  apr26:{sp:{t:58,a:4.1,n:5},hot:{t:68,a:4.9,n:5},rem:{t:66,a:4.7,n:5},apr:{t:45,a:3.2,n:4.5},yar:{t:100,a:7.1,n:6}}
+};
+
+const cc = {
+  nov25:{plan:1800,fact:1093,prim:629,rep:509,inc:1400,incApp:1022,incConv:.73,missed:552,primInc:753,primApp:508,primConv:.675,repInc:642,repApp:349,repConv:.544,webLeads:412,webApp:114,webConv:.277,retPlan:1500,retFact:1342,retApp:84,retConv:.063},
+  dec25:{plan:1800,fact:1095,prim:605,rep:521,inc:1521,incApp:1050,incConv:.690,missed:635,primInc:823,primApp:499,primConv:.606,repInc:707,repApp:369,repConv:.522,webLeads:428,webApp:110,webConv:.257,retPlan:1710,retFact:1332,retApp:47,retConv:.035},
+  jan26:{plan:1860,fact:1180,prim:646,rep:534,inc:1471,incApp:1069,incConv:.727,missed:646,primInc:765,primApp:489,primConv:.639,repInc:700,repApp:360,repConv:.514,webLeads:485,webApp:127,webConv:.262,retPlan:2800,retFact:1550,retApp:90,retConv:.058},
+  feb26:{plan:1680,fact:1075,prim:600,rep:475,inc:1387,incApp:941,incConv:.678,missed:479,primInc:678,primApp:440,primConv:.649,repInc:717,repApp:282,repConv:.393,webLeads:433,webApp:168,webConv:.388,retPlan:2800,retFact:2094,retApp:103,retConv:.049},
+  mar26:{plan:1800,fact:1182,prim:760,rep:422,inc:1463,incApp:1054,incConv:.720,missed:692,primInc:832,primApp:559,primConv:.672,repInc:588,repApp:249,repConv:.424,webLeads:469,webApp:193,webConv:.412,retPlan:3100,retFact:2203,retApp:111,retConv:.050},
+  apr26:{plan:1680,fact:556,prim:337,rep:219,inc:665,incApp:481,incConv:.723,missed:358,primInc:374,primApp:243,primConv:.650,repInc:289,repApp:114,repConv:.395,webLeads:197,webApp:75,webConv:.381,retPlan:2800,retFact:912,retApp:46,retConv:.050}
+};
+
+Chart.defaults.color = '#8b8fa3';
+Chart.defaults.borderColor = '#2a2d3e';
+Chart.defaults.font.family = 'Inter';
+
+function showSection(id) {
+  document.querySelectorAll('[id^="sec-"]').forEach(el => el.classList.add('section-hidden'));
+  document.getElementById('sec-'+id).classList.remove('section-hidden');
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+}
+
+function pct(v,d) { return d ? (v/d*100).toFixed(1) : '—'; }
+function badge(val,good,warn) {
+  if(val>=good) return `<span class="badge badge-green">${val.toFixed(1)}</span>`;
+  if(val>=warn) return `<span class="badge badge-yellow">${val.toFixed(1)}</span>`;
+  return `<span class="badge badge-red">${val.toFixed(1)}</span>`;
+}
+
+// ========= OVERVIEW =========
+function buildOverview() {
+  const totals = MK.map(m => CK.reduce((s,c) => s + clinics[m][c].t, 0));
+  const fullMonths = [0,1,2,3,4];
+  const avgTotal = Math.round(fullMonths.reduce((s,i) => s+totals[i],0)/fullMonths.length);
+  const bestMonth = fullMonths.reduce((best,i) => totals[i]>totals[best]?i:best, 0);
+  const worstMonth = fullMonths.reduce((worst,i) => totals[i]<totals[worst]?i:worst, 0);
+
+  const avgByClinic = {};
+  CK.forEach((c,ci) => {
+    avgByClinic[c] = Math.round(fullMonths.reduce((s,i) => s+clinics[MK[i]][c].t,0)/fullMonths.length);
+  });
+  const bestClinic = CK.reduce((best,c) => avgByClinic[c]>avgByClinic[best]?c:best, CK[0]);
+  const worstClinic = CK.reduce((worst,c) => avgByClinic[c]<avgByClinic[worst]?c:worst, CK[0]);
+
+  document.getElementById('kpi-overview').innerHTML = `
+    <div class="kpi"><div class="kpi-label">Среднее за полный месяц</div><div class="kpi-value">${avgTotal}</div><div class="kpi-sub">первичных пациентов</div></div>
+    <div class="kpi"><div class="kpi-label">Лучший месяц</div><div class="kpi-value kpi-up">${totals[bestMonth]}</div><div class="kpi-sub">${ML[bestMonth]}</div></div>
+    <div class="kpi"><div class="kpi-label">Худший месяц</div><div class="kpi-value kpi-down">${totals[worstMonth]}</div><div class="kpi-sub">${ML[worstMonth]}</div></div>
+    <div class="kpi"><div class="kpi-label">Лидер по среднему</div><div class="kpi-value kpi-up">${avgByClinic[bestClinic]}</div><div class="kpi-sub">${CN[CK.indexOf(bestClinic)]}</div></div>
+    <div class="kpi"><div class="kpi-label">Отстающий филиал</div><div class="kpi-value kpi-down">${avgByClinic[worstClinic]}</div><div class="kpi-sub">${CN[CK.indexOf(worstClinic)]}</div></div>
+    <div class="kpi"><div class="kpi-label">Апрель (15 дней)</div><div class="kpi-value kpi-warn">${totals[5]}</div><div class="kpi-sub">неполный месяц</div></div>
+  `;
+
+  new Chart(document.getElementById('chartTotalPrimary'), {
+    type: 'bar',
+    data: { labels: ML, datasets: [{label:'Первичные пациенты', data: totals, backgroundColor: 'rgba(108,92,231,.6)', borderColor:'#6c5ce7', borderWidth:2, borderRadius:6}] },
+    options: { plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true}} }
+  });
+
+  const lastFull = 4;
+  const shares = CK.map((c,ci) => ({label:CN[ci], value: clinics[MK[lastFull]][c].t}));
+  new Chart(document.getElementById('chartShare'), {
+    type: 'doughnut',
+    data: { labels: shares.map(s=>s.label), datasets: [{data:shares.map(s=>s.value), backgroundColor: COLORS, borderWidth:0}] },
+    options: { plugins:{legend:{position:'right'}, title:{display:true, text:'Март 2026 (полный месяц)'}}}
+  });
+
+  const datasets = CK.map((c,ci) => ({
+    label: CN[ci], data: MK.map(m => clinics[m][c].t),
+    borderColor: COLORS[ci], backgroundColor: COLORS[ci]+'33',
+    tension:.3, fill:false, pointRadius:4
+  }));
+  new Chart(document.getElementById('chartClinicsTrend'), {
+    type:'line', data:{labels:ML, datasets},
+    options:{plugins:{legend:{position:'bottom'}}, scales:{y:{beginAtZero:true}}}
+  });
+
+  const avgData = CK.map((c,ci) => {
+    const vals = fullMonths.map(i => clinics[MK[i]][c].a);
+    return vals.reduce((s,v)=>s+v,0)/vals.length;
+  });
+  const norms = CK.map((c) => clinics.mar26[c].n);
+  new Chart(document.getElementById('chartAvgVsNorm'), {
+    type:'bar',
+    data:{labels:CN, datasets:[
+      {label:'Факт (среднее)', data:avgData.map(v=>+v.toFixed(1)), backgroundColor:COLORS.map(c=>c+'99'), borderColor:COLORS, borderWidth:2, borderRadius:6},
+      {label:'Норма', data:norms, type:'line', borderColor:'#fd79a8', borderWidth:2, pointRadius:6, pointBackgroundColor:'#fd79a8', fill:false}
+    ]},
+    options:{scales:{y:{beginAtZero:true,title:{display:true,text:'пациентов / день'}}}}
+  });
+
+  const normPctData = CK.map((c,ci) => ({
+    label:CN[ci],
+    data: MK.map(m => +(clinics[m][c].a / clinics[m][c].n * 100).toFixed(1)),
+    borderColor:COLORS[ci], tension:.3, fill:false, pointRadius:3
+  }));
+  new Chart(document.getElementById('chartNormPct'), {
+    type:'line',
+    data:{labels:ML, datasets:[...normPctData, {label:'100% нормы', data:MK.map(()=>100), borderColor:'#fd79a8', borderDash:[5,5], pointRadius:0, fill:false}]},
+    options:{scales:{y:{title:{display:true,text:'%'}}}, plugins:{legend:{position:'bottom'}}}
+  });
+
+  let thtml = '<thead><tr><th>Филиал</th><th>Норма/день</th>';
+  ML.forEach(m => thtml += `<th>${m}</th>`);
+  thtml += '<th>Среднее</th><th>Тренд</th></tr></thead><tbody>';
+  CK.forEach((c,ci) => {
+    const vals = MK.map(m => clinics[m][c].t);
+    const avg = Math.round(fullMonths.reduce((s,i)=>s+vals[i],0)/fullMonths.length);
+    const trend = vals[4] > vals[0] ? '📈' : vals[4] < vals[0] ? '📉' : '➡️';
+    thtml += `<tr><td style="text-align:left;font-weight:600;color:${COLORS[ci]}">${CN[ci]}</td><td>${clinics.mar26[c].n}</td>`;
+    vals.forEach((v,i) => {
+      const norm = clinics[MK[i]][c].n;
+      const days = i===5 ? 14 : (i===2 ? 29 : (i===3 ? 28 : (i===4 ? 31 : 30)));
+      const avgD = v/days;
+      const cls = avgD >= norm ? 'badge-green' : avgD >= norm*.8 ? 'badge-yellow' : 'badge-red';
+      thtml += `<td><span class="badge ${cls}">${v}</span></td>`;
+    });
+    thtml += `<td><strong>${avg}</strong></td><td>${trend}</td></tr>`;
+  });
+  thtml += '</tbody>';
+  document.getElementById('summaryTable').innerHTML = thtml;
+}
+
+// ========= CALL CENTER =========
+function buildCallCenter() {
+  const full = ['nov25','dec25','jan26','feb26','mar26'];
+  const avgConv = (full.reduce((s,m) => s+cc[m].incConv,0)/full.length*100).toFixed(1);
+  const avgPrimConv = (full.reduce((s,m) => s+cc[m].primConv,0)/full.length*100).toFixed(1);
+  const avgPlanPct = (full.reduce((s,m) => s+cc[m].fact/cc[m].plan,0)/full.length*100).toFixed(1);
+  const totalMissed = full.reduce((s,m)=>s+cc[m].missed,0);
+  const totalInc = full.reduce((s,m)=>s+cc[m].inc,0);
+  const missedPct = (totalMissed/totalInc*100).toFixed(1);
+
+  document.getElementById('kpi-cc').innerHTML = `
+    <div class="kpi"><div class="kpi-label">Средняя конверсия входящих</div><div class="kpi-value">${avgConv}%</div></div>
+    <div class="kpi"><div class="kpi-label">Конверсия первичных</div><div class="kpi-value">${avgPrimConv}%</div></div>
+    <div class="kpi"><div class="kpi-label">Выполнение плана</div><div class="kpi-value kpi-warn">${avgPlanPct}%</div></div>
+    <div class="kpi"><div class="kpi-label">Доля недозвонов</div><div class="kpi-value kpi-down">${missedPct}%</div><div class="kpi-sub">от входящих</div></div>
+  `;
+
+  new Chart(document.getElementById('chartCCPlanFact'), {
+    type:'bar',
+    data:{labels:ML, datasets:[
+      {label:'План', data:MK.map(m=>cc[m].plan), backgroundColor:'rgba(162,155,254,.4)', borderColor:'#a29bfe', borderWidth:2, borderRadius:6},
+      {label:'Факт', data:MK.map(m=>cc[m].fact), backgroundColor:'rgba(108,92,231,.7)', borderColor:'#6c5ce7', borderWidth:2, borderRadius:6}
+    ]},
+    options:{scales:{y:{beginAtZero:true}}}
+  });
+
+  new Chart(document.getElementById('chartCCPrimRepeat'), {
+    type:'bar',
+    data:{labels:ML, datasets:[
+      {label:'Первичные', data:MK.map(m=>cc[m].prim), backgroundColor:'rgba(0,206,201,.6)', borderColor:'#00cec9', borderWidth:2, borderRadius:6},
+      {label:'Повторные', data:MK.map(m=>cc[m].rep), backgroundColor:'rgba(253,203,110,.6)', borderColor:'#fdcb6e', borderWidth:2, borderRadius:6}
+    ]},
+    options:{plugins:{legend:{position:'bottom'}}, scales:{y:{beginAtZero:true}}}
+  });
+
+  new Chart(document.getElementById('chartCCIncoming'), {
+    type:'bar',
+    data:{labels:ML, datasets:[
+      {label:'Входящие звонки', data:MK.map(m=>cc[m].inc), backgroundColor:'rgba(9,132,227,.5)', borderColor:'#0984e3', borderWidth:2, borderRadius:6, yAxisID:'y'},
+      {label:'Конверсия %', data:MK.map(m=>+(cc[m].incConv*100).toFixed(1)), type:'line', borderColor:'#00b894', backgroundColor:'#00b89433', yAxisID:'y1', tension:.3, pointRadius:5, fill:false}
+    ]},
+    options:{scales:{y:{beginAtZero:true, position:'left'}, y1:{beginAtZero:true, position:'right', max:100, grid:{drawOnChartArea:false}}}}
+  });
+
+  new Chart(document.getElementById('chartCCMissed'), {
+    type:'line',
+    data:{labels:ML, datasets:[{label:'Недозвоны', data:MK.map(m=>cc[m].missed), borderColor:'#e17055', backgroundColor:'rgba(225,112,85,.15)', fill:true, tension:.3, pointRadius:5}]},
+    options:{scales:{y:{beginAtZero:true}}, plugins:{legend:{display:false}}}
+  });
+
+  new Chart(document.getElementById('chartCCWebsite'), {
+    type:'bar',
+    data:{labels:ML, datasets:[
+      {label:'Заявки с сайта', data:MK.map(m=>cc[m].webLeads), backgroundColor:'rgba(162,155,254,.5)', borderRadius:6},
+      {label:'Записей с сайта', data:MK.map(m=>cc[m].webApp), backgroundColor:'rgba(0,184,148,.5)', borderRadius:6}
+    ]},
+    options:{scales:{y:{beginAtZero:true}}}
+  });
+
+  new Chart(document.getElementById('chartCCRetention'), {
+    type:'bar',
+    data:{labels:ML, datasets:[
+      {label:'План звонков 180/360', data:MK.map(m=>cc[m].retPlan), backgroundColor:'rgba(253,203,110,.3)', borderRadius:6},
+      {label:'Факт звонков', data:MK.map(m=>cc[m].retFact), backgroundColor:'rgba(253,203,110,.7)', borderRadius:6},
+      {label:'Записей', data:MK.map(m=>cc[m].retApp), backgroundColor:'rgba(0,184,148,.7)', borderRadius:6}
+    ]},
+    options:{scales:{y:{beginAtZero:true}}, plugins:{legend:{position:'bottom'}}}
+  });
+}
+
+// ========= PER CLINIC =========
+function buildClinic(ck, ci) {
+  const name = CN[ci];
+  const color = COLORS[ci];
+  const sec = document.getElementById('sec-'+ck);
+
+  const vals = MK.map(m => clinics[m][ck]);
+  const full = vals.slice(0,5);
+  const avgT = Math.round(full.reduce((s,v)=>s+v.t,0)/5);
+  const avgA = +(full.reduce((s,v)=>s+v.a,0)/5).toFixed(1);
+  const norm = vals[4].n;
+  const normPct = +(avgA/norm*100).toFixed(1);
+  const trend = vals[4].t - vals[0].t;
+  const trendPct = vals[0].t ? +((vals[4].t/vals[0].t-1)*100).toFixed(1) : 0;
+  const maxMonth = full.reduce((best,v,i) => v.t>full[best].t?i:best, 0);
+  const minMonth = full.reduce((worst,v,i) => v.t<full[worst].t?i:worst, 0);
+
+  const dailyAll = [];
+  MK.forEach(m => {
+    const raw = (m==='nov25'?[94,135,180,123,88] : m==='dec25'?[143,126,120,95,91] : m==='jan26'?[154,131,141,100,81] : m==='feb26'?[126,133,112,94,142] : m==='mar26'?[148,121,130,109,217] : [58,68,66,45,100]);
+  });
+
+  let html = `<h2 style="color:${color}">${name}</h2>`;
+  html += `<div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Среднее за полный месяц</div><div class="kpi-value">${avgT}</div><div class="kpi-sub">первичных пациентов</div></div>
+    <div class="kpi"><div class="kpi-label">Среднее / день</div><div class="kpi-value">${avgA}</div><div class="kpi-sub">норма: ${norm}</div></div>
+    <div class="kpi"><div class="kpi-label">Выполнение нормы</div><div class="kpi-value ${normPct>=100?'kpi-up':normPct>=80?'kpi-warn':'kpi-down'}">${normPct}%</div></div>
+    <div class="kpi"><div class="kpi-label">Тренд (Ноя→Мар)</div><div class="kpi-value ${trend>0?'kpi-up':'kpi-down'}">${trend>0?'+':''}${trend}</div><div class="kpi-sub">${trendPct>0?'+':''}${trendPct}%</div></div>
+    <div class="kpi"><div class="kpi-label">Лучший месяц</div><div class="kpi-value kpi-up">${full[maxMonth].t}</div><div class="kpi-sub">${ML[maxMonth]}</div></div>
+    <div class="kpi"><div class="kpi-label">Худший месяц</div><div class="kpi-value kpi-down">${full[minMonth].t}</div><div class="kpi-sub">${ML[minMonth]}</div></div>
+  </div>`;
+
+  html += `<div class="chart-row">
+    <div class="chart-box"><h4>Первичные пациенты по месяцам</h4><canvas id="chart-${ck}-monthly"></canvas></div>
+    <div class="chart-box"><h4>Средняя / день vs Норма</h4><canvas id="chart-${ck}-avg"></canvas></div>
+  </div>`;
+
+  const monthlyAvgs = MK.map(m => clinics[m][ck].a);
+  const monthlyNorms = MK.map(m => clinics[m][ck].n);
+
+  html += `<h3>Помесячная динамика</h3>`;
+  html += `<table><thead><tr><th>Месяц</th><th>Всего</th><th>Ср/день</th><th>Норма</th><th>% нормы</th><th>Статус</th></tr></thead><tbody>`;
+  MK.forEach((m,i) => {
+    const v = clinics[m][ck];
+    const np = +(v.a/v.n*100).toFixed(1);
+    const cls = np>=100?'badge-green':np>=80?'badge-yellow':'badge-red';
+    const st = np>=100?'Выполнено':np>=80?'Близко':'Ниже нормы';
+    html += `<tr><td>${ML[i]}</td><td><strong>${v.t}</strong></td><td>${v.a}</td><td>${v.n}</td><td><span class="badge ${cls}">${np}%</span></td><td>${st}</td></tr>`;
+  });
+  html += `</tbody></table>`;
+
+  sec.innerHTML = html;
+
+  new Chart(document.getElementById(`chart-${ck}-monthly`), {
+    type:'bar',
+    data:{labels:ML, datasets:[{label:'Первичные', data:MK.map(m=>clinics[m][ck].t), backgroundColor:color+'99', borderColor:color, borderWidth:2, borderRadius:6}]},
+    options:{plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true}}}
+  });
+
+  new Chart(document.getElementById(`chart-${ck}-avg`), {
+    type:'bar',
+    data:{labels:ML, datasets:[
+      {label:'Факт ср/день', data:monthlyAvgs, backgroundColor:color+'77', borderColor:color, borderWidth:2, borderRadius:6},
+      {label:'Норма', data:monthlyNorms, type:'line', borderColor:'#fd79a8', borderWidth:2, pointRadius:5, pointBackgroundColor:'#fd79a8', fill:false, borderDash:[5,5]}
+    ]},
+    options:{scales:{y:{beginAtZero:true, title:{display:true,text:'пациентов / день'}}}}
+  });
+}
+
+// ========= INSIGHTS =========
+function buildInsights() {
+  const full = [0,1,2,3,4];
+  let html = '';
+
+  html += `<div class="insight"><strong>1. Ярославль — взрывной рост.</strong> С 88 первичных в ноябре до 217 в марте (+147%). Филиал перевыполняет норму (7.8 при норме 4.5 в марте). В апреле (14 дней) уже 100 пациентов (7.1/день при норме 6). Это главный драйвер роста сети.</div>`;
+
+  html += `<div class="insight"><strong>2. Апрелевка — хронически ниже нормы.</strong> Средняя загрузка ~3.5 пациентов/день при норме 4.5. Ни в одном месяце не достигала нормы. Разрыв ~24%. Требуется отдельная стратегия привлечения: локальная реклама, партнёрства, акции.</div>`;
+
+  html += `<div class="insight"><strong>3. Сергиев Посад — стабильность ниже нормы.</strong> Норма 5–6, факт 3.1–5.3. Лучший результат — март (5.3), но норма 6. Филиал стабилен, но систематически недобирает ~15–20%.</div>`;
+
+  html += `<div class="insight"><strong>4. Хотьково и Реммаш — близки к норме.</strong> Хотьково: среднее 4.5 при норме 5 (90%). Реммаш: среднее 4.5 при норме 5 (90%), но в ноябре показывал 6.2/день (на позиции «Сергиев Посад»). Оба филиала стабильны, но не дотягивают ~10%.</div>`;
+
+  html += `<div class="insight"><strong>5. Сезонность.</strong> Январь традиционно слабый (праздники, 1–2 января выходные). Март — пиковый (725 первичных по сети, рекорд). Февраль — ровный. Апрель (по 14 дням) идёт на уровне марта для Ярославля, но ниже для остальных.</div>`;
+
+  html += `<div class="insight"><strong>6. Call-центр: план не выполняется.</strong> Среднее выполнение плана ~62%. Ни один месяц не достиг 100%. Пик — март (65.7%). При этом конверсия входящих стабильна (~70–73%), что говорит о качественной работе операторов, но недостатке входящего трафика.</div>`;
+
+  html += `<div class="insight"><strong>7. Недозвоны — серьёзная проблема.</strong> В марте 692 недозвона (47% от входящих). Каждый второй звонок не доходит до оператора. Это потенциально ~350 записей (при конверсии 50%), которые теряются. Рекомендация: увеличить штат, перераспределить нагрузку, внедрить callback.</div>`;
+
+  html += `<div class="insight"><strong>8. Конверсия повторных ниже первичных.</strong> Первичные: ~65% конверсия. Повторные: ~40–50%. Повторные пациенты звонят, но записываются реже. Возможно, им не предлагают удобное время или не мотивируют вернуться. Рекомендация: скрипты напоминания, скидки на повторный визит.</div>`;
+
+  html += `<div class="insight"><strong>9. Сайт приносит 25–40% конверсии.</strong> С сайта приходят 400–500 заявок/мес, конвертируются 25–41%. Тренд положительный: февраль–март показали рост конверсии до 39–41%. Рекомендация: усилить онлайн-маркетинг, оптимизировать формы.</div>`;
+
+  html += `<div class="insight"><strong>10. Retention 180/360 дней.</strong> Конверсия исходящих звонков по retention всего ~5%. При 2000–3000 звонков/мес — около 100 записей. Это низкий показатель. Рекомендация: персонализированные предложения, SMS-напоминания, программа лояльности.</div>`;
+
+  html += `<h3 style="margin-top:2rem">Рейтинг филиалов (полные месяцы, среднее)</h3>`;
+  const ranking = CK.map((c,ci) => ({
+    name: CN[ci], color: COLORS[ci],
+    avg: Math.round(full.reduce((s,i)=>s+clinics[MK[i]][c].t,0)/5),
+    avgDay: +(full.reduce((s,i)=>s+clinics[MK[i]][c].a,0)/5).toFixed(1),
+    norm: clinics.mar26[c].n,
+    trend: clinics.mar26[c].t - clinics.nov25[c].t
+  })).sort((a,b) => b.avg - a.avg);
+
+  html += `<table><thead><tr><th>#</th><th>Филиал</th><th>Среднее/мес</th><th>Ср/день</th><th>Норма</th><th>% нормы</th><th>Динамика Ноя→Мар</th></tr></thead><tbody>`;
+  ranking.forEach((r,i) => {
+    const np = (r.avgDay/r.norm*100).toFixed(1);
+    const cls = np>=100?'badge-green':np>=80?'badge-yellow':'badge-red';
+    html += `<tr><td>${i+1}</td><td style="text-align:left;font-weight:600;color:${r.color}">${r.name}</td><td>${r.avg}</td><td>${r.avgDay}</td><td>${r.norm}</td><td><span class="badge ${cls}">${np}%</span></td><td>${r.trend>0?'+':''}${r.trend}</td></tr>`;
+  });
+  html += '</tbody></table>';
+
+  document.getElementById('insightsContent').innerHTML = html;
+}
+
+buildOverview();
+buildCallCenter();
+CK.forEach((c,i) => buildClinic(c,i));
+buildInsights();
+</script>
+</div>
+</body>
+</html>
